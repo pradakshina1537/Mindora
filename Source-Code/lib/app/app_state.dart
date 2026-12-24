@@ -685,6 +685,26 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Awards bonus XP (such as +15 XP on flashcard deck completion), persists it,
+  /// updates the active profile, syncs badges, and notifies listeners.
+  Future<int> awardBonusXp(int bonusXp) async {
+    if (bonusXp <= 0) return _totalXp;
+    final nextXp = await storage.addXp(bonusXp, userId: _activeUserId);
+    if (_activeProfile != null) {
+      final updated = _activeProfile!.copyWith(
+        totalXp: nextXp,
+        lastActiveAt: _clock(),
+      );
+      await storage.upsertProfile(updated);
+      _profiles = storage.loadProfiles();
+      _activeProfile = storage.loadActiveProfile();
+    }
+    _totalXp = nextXp;
+    await _syncUnlockedBadges();
+    notifyListeners();
+    return nextXp;
+  }
+
   // ---------------------------------------------------------------------------
   // Category Mastery & Improvement Delta Calculations
   // ---------------------------------------------------------------------------

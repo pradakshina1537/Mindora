@@ -7,6 +7,7 @@ import '../models/quiz_question.dart';
 import '../screens/explore_screen.dart';
 import '../screens/quiz_screen.dart';
 import '../screens/settings_screen.dart';
+import '../screens/topic_detail_screen.dart';
 import '../services/quiz_engine.dart';
 import '../widgets/badge_chip.dart';
 import '../widgets/heritage_logo.dart';
@@ -204,6 +205,16 @@ class _TopicTile extends StatelessWidget {
         isStudied: appState.studiedTopics.contains(topic.id),
         onBookmarkToggle: () => appState.toggleBookmark(topic.id),
         onMarkStudied: () => appState.markTopicStudied(topic.id),
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => TopicDetailScreen(
+                topic: topic,
+                appState: appState,
+              ),
+            ),
+          );
+        },
       ),
     );
   }

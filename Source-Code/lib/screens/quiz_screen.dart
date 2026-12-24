@@ -8,18 +8,23 @@ class QuizScreen extends StatelessWidget {
   const QuizScreen({
     super.key,
     required this.category,
+    this.topicId,
+    this.topicTitle,
   });
 
   final HeritageCategory category;
+  final String? topicId;
+  final String? topicTitle;
 
   @override
   Widget build(BuildContext context) {
+    final targetLabel = topicTitle ?? category.label;
     return Scaffold(
       appBar: AppBar(
         title: HeritageLogo.header(
           size: 30,
-          title: category.label,
-          subtitle: 'Quiz Session',
+          title: targetLabel,
+          subtitle: topicId != null ? 'Topic Practice' : 'Quiz Session',
           showSubtitle: true,
         ),
       ),
@@ -27,7 +32,7 @@ class QuizScreen extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            '${category.label} quiz flow will be implemented in Milestone M3.',
+            '$targetLabel quiz flow will be implemented in Milestone M3.',
             textAlign: TextAlign.center,
           ),
         ),

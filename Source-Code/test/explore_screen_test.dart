@@ -90,7 +90,7 @@ void main() {
       expect(find.text('Curated Topics (4)'), findsOneWidget);
     });
 
-    testWidgets('launches Flashcards Deck, flips card, and steps next',
+    testWidgets('launches FlashcardScreen, flips card, and marks Got It',
         (WidgetTester tester) async {
       final state = await createSignedInState();
       await tester.pumpWidget(MindoraApp(appState: state));
@@ -101,16 +101,16 @@ void main() {
       await tester.tap(launchFinder);
       await tester.pumpAndSettle();
 
-      expect(find.text('Card 1 of 72'), findsOneWidget);
-      expect(find.text('Prompt'), findsOneWidget);
+      expect(find.text('Mastered 0 of 72'), findsOneWidget);
+      expect(find.text('Study Card'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('flashcard_flip_area')));
       await tester.pumpAndSettle();
-      expect(find.text('Fact & Context'), findsOneWidget);
+      expect(find.text('Answer & Context'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('flashcard_next_button')));
+      await tester.tap(find.byKey(const Key('flashcard_got_it_button')));
       await tester.pumpAndSettle();
-      expect(find.text('Card 2 of 72'), findsOneWidget);
+      expect(find.text('Mastered 1 of 72'), findsOneWidget);
     });
   });
 }
