@@ -4,6 +4,26 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [b3d2d76] - 2026-12-24 14:40:49 IST
+
+- **Progression**: `7bd9bb6` --> `7708716` --> `b3d2d76`
+- **Old Commit Hash**: `7bd9bb6` (changelog commit: `7708716`)
+- **New Commit Hash**: `b3d2d76`
+- **Timestamp (IST)**: `2026-12-24 14:40:49 IST`
+- **Commit Message**: `thirteenth commit`
+
+### Progression Summary
+Built HomeShell featuring a 5-destination NavigationBar (Explore, Quiz, Scores, Progress, Saved) backed by IndexedStack.
+Preserved tab widget state across tab switches and wired MindoraApp directly to HomeShell.
+Added home_shell_test.dart and verified with flutter analyze (0 issues) and 46/46 passing tests.
+
+### Keylogger Report
+Latest log setup/keylogger/Windows/logs/2026-12-24__14-34-00.log (584 bytes) captures this prompt at 2026-12-24T14:37:03 in PROMPT.md - Visual Studio Code.
+It records requesting HomeShell with a 5-destination NavigationBar (Explore, Quiz, Scores, Progress, Saved) preserving tab state with IndexedStack.
+These recorded instructions align directly with home_shell.dart, home_shell_test.dart, and commit b3d2d76.
+
+---
+
 ## [7bd9bb6] - 2026-12-24 14:36:55 IST
 
 - **Progression**: `af992a5` --> `1eea277` --> `7bd9bb6`
