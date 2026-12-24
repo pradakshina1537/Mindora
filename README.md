@@ -1,1 +1,1 @@
-# Common-Template
+# Mindora
