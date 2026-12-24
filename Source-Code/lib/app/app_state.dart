@@ -1,0 +1,605 @@
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../data/heritage_topics_data.dart';
+import '../models/heritage_badge.dart';
+import '../models/heritage_category.dart';
+import '../models/heritage_topic.dart';
+import '../models/learner_profile.dart';
+import '../models/learning_fact.dart';
+import '../models/quiz_attempt.dart';
+import '../models/quiz_question.dart';
+import '../models/scoreboard_entry.dart';
+import '../models/user_progress.dart';
+import '../services/progress_storage_service.dart';
+import '../services/quiz_engine.dart';
+
+/// Result returned by [AppState] login and registration actions.
+class AuthResult {
+  const AuthResult._({
+    required this.success,
+    this.profile,
+    this.errorMessage,
+  });
+
+  const AuthResult.success(LearnerProfile profile)
+      : this._(success: true, profile: profile);
+
+  const AuthResult.failure(String message)
+      : this._(success: false, errorMessage: message);
+
+  final bool success;
+  final LearnerProfile? profile;
+  final String? errorMessage;
+}
+
+/// Rank milestone entry used to compute player titles and progress.
+class RankTier {
+  const RankTier({
+    required this.title,
+    required this.minXp,
+  });
+
+  final String title;
+  final int minXp;
+}
+
+/// Application state extending [ChangeNotifier] for hydration, auth, topic
+/// filtering, daily spotlights, quiz submission, rank titles, and badges.
+class AppState extends ChangeNotifier {
+  AppState({
+    required this.storage,
+    QuizEngine? quizEngine,
+    List<HeritageCategory>? categories,
+    List<HeritageTopic>? topics,
+    DateTime Function()? clock,
+  })  : _quizEngine = quizEngine ?? QuizEngine(),
+        _categories = categories ?? heritageCategoriesData,
+        _topics = topics ?? heritageTopicsData,
+        _clock = clock ?? DateTime.now;
+
+  static const List<RankTier> rankTiers = <RankTier>[
+    RankTier(title: 'Curious Traveler', minXp: 0),
+    RankTier(title: 'Heritage Apprentice', minXp: 50),
+    RankTier(title: 'Monument Scholar', minXp: 150),
+    RankTier(title: 'Archive Curator', minXp: 300),
+    RankTier(title: 'Chronicle Keeper', minXp: 600),
+    RankTier(title: 'Grand Heritage Master', minXp: 1000),
+  ];
+
+  final ProgressStorageService storage;
+  final QuizEngine _quizEngine;
+  final List<HeritageCategory> _categories;
+  final List<HeritageTopic> _topics;
+  final DateTime Function() _clock;
+
+  bool _isHydrated = false;
+  List<LearnerProfile> _profiles = const <LearnerProfile>[];
+  String? _activeUserId;
+  LearnerProfile? _activeProfile;
+
+  Set<String> _bookmarks = <String>{};
+  Set<String> _studiedTopics = <String>{};
+  List<QuizAttempt> _quizAttempts = const <QuizAttempt>[];
+  Set<String> _mistakeBankIds = <String>{};
+  int _totalXp = 0;
+  int _currentStreak = 0;
+  int _bestStreak = 0;
+  Set<String> _unlockedBadgeIds = <String>{};
+  List<ScoreboardEntry> _scoreboard = const <ScoreboardEntry>[];
+
+  ThemeMode _themeMode = ThemeMode.system;
+  int _timerDurationSeconds =
+      ProgressStorageService.defaultTimerDurationSeconds;
+  AppSettings _settings = const AppSettings();
+
+  String _selectedCategoryId = 'all';
+  String _topicSearchQuery = '';
+  bool _bookmarkedOnly = false;
+
+  // ---------------------------------------------------------------------------
+  // Read-only state getters
+  // ---------------------------------------------------------------------------
+
+  bool get isHydrated => _isHydrated;
+  bool get isSignedIn => _activeProfile != null;
+  List<LearnerProfile> get profiles => List<LearnerProfile>.unmodifiable(_profiles);
+  String? get activeUserId => _activeUserId;
+  LearnerProfile? get activeProfile => _activeProfile;
+
+  List<HeritageCategory> get categories => _categories;
+  List<HeritageTopic> get allTopics => _topics;
+
+  Set<String> get bookmarks => Set<String>.unmodifiable(_bookmarks);
+  Set<String> get studiedTopics => Set<String>.unmodifiable(_studiedTopics);
+  List<QuizAttempt> get quizAttempts =>
+      List<QuizAttempt>.unmodifiable(_quizAttempts);
+  Set<String> get mistakeBankIds => Set<String>.unmodifiable(_mistakeBankIds);
+  int get totalXp => _totalXp;
+  int get currentStreak => _currentStreak;
+  int get bestStreak => _bestStreak;
+  Set<String> get unlockedBadgeIds =>
+      Set<String>.unmodifiable(_unlockedBadgeIds);
+  List<ScoreboardEntry> get scoreboard =>
+      List<ScoreboardEntry>.unmodifiable(_scoreboard);
+
+  ThemeMode get themeMode => _themeMode;
+  int get timerDurationSeconds => _timerDurationSeconds;
+  Duration get timerDuration => Duration(seconds: _timerDurationSeconds);
+  AppSettings get settings => _settings;
+
+  String get selectedCategoryId => _selectedCategoryId;
+  String get topicSearchQuery => _topicSearchQuery;
+  bool get bookmarkedOnly => _bookmarkedOnly;
+
+  // ---------------------------------------------------------------------------
+  // Hydration
+  // ---------------------------------------------------------------------------
+
+  /// Hydrates profiles, active user state, theme, and timer settings from storage.
+  Future<void> hydrate() async {
+    _profiles = storage.loadProfiles();
+    _activeUserId = storage.loadActiveUserId();
+    _activeProfile = storage.loadActiveProfile();
+    if (_activeProfile == null) {
+      _activeUserId = null;
+    }
+
+    _hydrateActiveUserData();
+
+    _scoreboard = storage.loadScoreboard();
+    _themeMode = storage.loadThemeMode();
+    _timerDurationSeconds = storage.loadTimerDurationSeconds();
+    _settings = storage.loadSettings();
+
+    _isHydrated = true;
+    notifyListeners();
+  }
+
+  void _hydrateActiveUserData() {
+    final userId = _activeUserId;
+    if (userId == null || userId.isEmpty) {
+      _bookmarks = <String>{};
+      _studiedTopics = <String>{};
+      _quizAttempts = const <QuizAttempt>[];
+      _mistakeBankIds = <String>{};
+      _totalXp = 0;
+      _currentStreak = 0;
+      _bestStreak = 0;
+      _unlockedBadgeIds = <String>{};
+      return;
+    }
+
+    _bookmarks = storage.loadBookmarks(userId: userId);
+    _studiedTopics = storage.loadStudiedTopics(userId: userId);
+    _quizAttempts = storage.loadQuizAttempts(userId: userId);
+    _mistakeBankIds = storage.loadMistakes(userId: userId);
+    _totalXp = storage.loadXp(userId: userId);
+    _currentStreak = storage.loadCurrentStreak(userId: userId);
+    _bestStreak = storage.loadBestStreak(userId: userId);
+    _unlockedBadgeIds = storage.loadUnlockedBadges(userId: userId);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Login & Registration
+  // ---------------------------------------------------------------------------
+
+  /// Registers a new offline learner profile with optional 4-digit PIN.
+  Future<AuthResult> registerProfile({
+    required String displayName,
+    LearnerAvatar avatar = LearnerAvatar.architect,
+    String? pin,
+  }) async {
+    final trimmedName = displayName.trim();
+    if (trimmedName.isEmpty) {
+      return const AuthResult.failure('Please enter a display name.');
+    }
+
+    final trimmedPin = pin?.trim();
+    if (trimmedPin != null &&
+        trimmedPin.isNotEmpty &&
+        !LearnerProfile.isValidPin(trimmedPin)) {
+      return const AuthResult.failure('PIN must be exactly 4 numeric digits.');
+    }
+
+    final duplicateExists = _profiles.any(
+      (p) => !p.isGuest && p.displayName.toLowerCase() == trimmedName.toLowerCase(),
+    );
+    if (duplicateExists) {
+      return const AuthResult.failure(
+        'An explorer with this name already exists.',
+      );
+    }
+
+    final now = _clock();
+    final newProfile = LearnerProfile(
+      id: 'learner_${now.microsecondsSinceEpoch}',
+      displayName: trimmedName,
+      avatar: avatar,
+      isGuest: false,
+      pin: (trimmedPin == null || trimmedPin.isEmpty) ? null : trimmedPin,
+      createdAt: now,
+      lastActiveAt: now,
+    );
+
+    await storage.upsertProfile(newProfile);
+    await storage.saveActiveUserId(newProfile.id);
+
+    _profiles = storage.loadProfiles();
+    _activeUserId = newProfile.id;
+    _activeProfile = newProfile;
+    _hydrateActiveUserData();
+    notifyListeners();
+
+    return AuthResult.success(newProfile);
+  }
+
+  /// Signs in to an existing learner profile, checking optional 4-digit PIN.
+  Future<AuthResult> loginWithProfile({
+    required String profileId,
+    String? pin,
+  }) async {
+    final match = _profiles.where((p) => p.id == profileId);
+    if (match.isEmpty) {
+      return const AuthResult.failure('Profile not found.');
+    }
+
+    final target = match.first;
+    if (!target.verifyPin(pin ?? '')) {
+      return const AuthResult.failure('Incorrect 4-digit PIN.');
+    }
+
+    final updated = target.copyWith(lastActiveAt: _clock());
+    await storage.upsertProfile(updated);
+    await storage.saveActiveUserId(updated.id);
+
+    _profiles = storage.loadProfiles();
+    _activeUserId = updated.id;
+    _activeProfile = updated;
+    _hydrateActiveUserData();
+    notifyListeners();
+
+    return AuthResult.success(updated);
+  }
+
+  /// Signs in instantaneously using a guest profile without PIN.
+  Future<AuthResult> loginAsGuest({
+    String displayName = 'Guest Explorer',
+    LearnerAvatar avatar = LearnerAvatar.navigator,
+  }) async {
+    final now = _clock();
+    final guest = LearnerProfile.guest(
+      id: 'guest',
+      displayName: displayName.trim().isEmpty ? 'Guest Explorer' : displayName.trim(),
+      avatar: avatar,
+      totalXp: storage.loadXp(userId: 'guest'),
+      streakCount: storage.loadCurrentStreak(userId: 'guest'),
+      createdAt: now,
+    ).copyWith(lastActiveAt: now);
+
+    await storage.upsertProfile(guest);
+    await storage.saveActiveUserId(guest.id);
+
+    _profiles = storage.loadProfiles();
+    _activeUserId = guest.id;
+    _activeProfile = guest;
+    _hydrateActiveUserData();
+    notifyListeners();
+
+    return AuthResult.success(guest);
+  }
+
+  /// Signs out the active learner while keeping saved profiles intact.
+  Future<void> logout() async {
+    await storage.saveActiveUserId(null);
+    _activeUserId = null;
+    _activeProfile = null;
+    _hydrateActiveUserData();
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Topic Filtering, Bookmarks & Study Tracking
+  // ---------------------------------------------------------------------------
+
+  void setCategoryFilter(String categoryId) {
+    final next = categoryId.trim().isEmpty ? 'all' : categoryId.trim();
+    if (_selectedCategoryId == next) return;
+    _selectedCategoryId = next;
+    notifyListeners();
+  }
+
+  void setTopicSearchQuery(String query) {
+    if (_topicSearchQuery == query) return;
+    _topicSearchQuery = query;
+    notifyListeners();
+  }
+
+  void setBookmarkedOnly(bool value) {
+    if (_bookmarkedOnly == value) return;
+    _bookmarkedOnly = value;
+    notifyListeners();
+  }
+
+  void clearTopicFilters() {
+    if (_selectedCategoryId == 'all' &&
+        _topicSearchQuery.isEmpty &&
+        !_bookmarkedOnly) {
+      return;
+    }
+    _selectedCategoryId = 'all';
+    _topicSearchQuery = '';
+    _bookmarkedOnly = false;
+    notifyListeners();
+  }
+
+  /// Filters [_topics] by selected category, search query, and bookmark flag.
+  List<HeritageTopic> get filteredTopics {
+    final query = _topicSearchQuery.trim().toLowerCase();
+    return _topics.where((topic) {
+      if (_selectedCategoryId != 'all' &&
+          topic.categoryId != _selectedCategoryId) {
+        return false;
+      }
+      if (_bookmarkedOnly && !_bookmarks.contains(topic.id)) {
+        return false;
+      }
+      if (query.isNotEmpty) {
+        final inTopic = topic.title.toLowerCase().contains(query) ||
+            topic.summary.toLowerCase().contains(query) ||
+            topic.region.toLowerCase().contains(query) ||
+            topic.era.toLowerCase().contains(query) ||
+            topic.tags.any((t) => t.toLowerCase().contains(query));
+        final inFacts = topic.facts.any(
+          (f) =>
+              f.title.toLowerCase().contains(query) ||
+              f.factText.toLowerCase().contains(query),
+        );
+        if (!inTopic && !inFacts) {
+          return false;
+        }
+      }
+      return true;
+    }).toList(growable: false);
+  }
+
+  Future<bool> toggleBookmark(String topicOrItemId) async {
+    final userId = _activeUserId;
+    final added = await storage.toggleBookmark(topicOrItemId, userId: userId);
+    _bookmarks = storage.loadBookmarks(userId: userId);
+    notifyListeners();
+    return added;
+  }
+
+  Future<void> markTopicStudied(String topicId) async {
+    final userId = _activeUserId;
+    await storage.markTopicStudied(topicId, userId: userId);
+    _studiedTopics = storage.loadStudiedTopics(userId: userId);
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Daily Spotlights
+  // ---------------------------------------------------------------------------
+
+  int _daySeed(DateTime date) {
+    final local = DateTime(date.year, date.month, date.day);
+    return local.difference(DateTime(2025, 1, 1)).inDays.abs();
+  }
+
+  /// Deterministically selects the daily [HeritageTopic] spotlight for [date].
+  HeritageTopic? selectDailyTopicSpotlight([DateTime? date]) {
+    if (_topics.isEmpty) return null;
+    final idx = _daySeed(date ?? _clock()) % _topics.length;
+    return _topics[idx];
+  }
+
+  /// Deterministically selects the daily [LearningFact] spotlight for [date].
+  LearningFact? selectDailyFactSpotlight([DateTime? date]) {
+    final allFacts = _topics.expand((t) => t.facts).toList(growable: false);
+    if (allFacts.isEmpty) return null;
+    final idx = _daySeed(date ?? _clock()) % allFacts.length;
+    return allFacts[idx];
+  }
+
+  HeritageTopic? get dailyTopicSpotlight => selectDailyTopicSpotlight();
+  LearningFact? get dailyFactSpotlight => selectDailyFactSpotlight();
+
+  // ---------------------------------------------------------------------------
+  // Rank Titles & Badges
+  // ---------------------------------------------------------------------------
+
+  /// Returns the player's current rank title based on [totalXp].
+  String get rankTitle => rankTitleForXp(_totalXp);
+
+  /// Computes rank title for any XP total.
+  static String rankTitleForXp(int xp) {
+    String current = rankTiers.first.title;
+    for (final tier in rankTiers) {
+      if (xp >= tier.minXp) {
+        current = tier.title;
+      }
+    }
+    return current;
+  }
+
+  /// Returns the next rank tier title, or `null` if at max rank.
+  String? get nextRankTitle {
+    for (final tier in rankTiers) {
+      if (_totalXp < tier.minXp) {
+        return tier.title;
+      }
+    }
+    return null;
+  }
+
+  /// XP remaining to reach the next rank tier (`0` if already at max rank).
+  int get xpToNextRank {
+    for (final tier in rankTiers) {
+      if (_totalXp < tier.minXp) {
+        return tier.minXp - _totalXp;
+      }
+    }
+    return 0;
+  }
+
+  /// Normalized progress (`0.0` to `1.0`) toward the next rank tier.
+  double get rankProgress {
+    RankTier current = rankTiers.first;
+    RankTier? next;
+    for (final tier in rankTiers) {
+      if (_totalXp >= tier.minXp) {
+        current = tier;
+      } else {
+        next = tier;
+        break;
+      }
+    }
+    if (next == null) return 1.0;
+    final span = next.minXp - current.minXp;
+    if (span <= 0) return 1.0;
+    return ((_totalXp - current.minXp) / span).clamp(0.0, 1.0);
+  }
+
+  /// Evaluates badge unlock conditions and returns the full badge list.
+  List<HeritageBadge> get badges {
+    return HeritageBadge.catalog.map((badge) {
+      final unlocked =
+          _unlockedBadgeIds.contains(badge.id) || _meetsBadgeCriteria(badge);
+      return badge.copyWith(isUnlocked: unlocked);
+    }).toList(growable: false);
+  }
+
+  List<HeritageBadge> get unlockedBadges =>
+      badges.where((b) => b.isUnlocked).toList(growable: false);
+
+  bool _meetsBadgeCriteria(HeritageBadge badge) {
+    switch (badge.id) {
+      case 'badge_first_journey':
+        return _quizAttempts.isNotEmpty || _totalXp >= badge.requiredXp;
+      case 'badge_streak_keeper':
+        return _bestStreak >= 5 ||
+            _currentStreak >= 5 ||
+            _totalXp >= badge.requiredXp;
+      case 'badge_indian_scholar':
+        final hasStrongIndianRun = _quizAttempts.any(
+          (a) =>
+              a.categoryId == 'indian_heritage' &&
+              a.totalQuestions > 0 &&
+              a.accuracyPercent >= 80,
+        );
+        return hasStrongIndianRun || _totalXp >= badge.requiredXp;
+      case 'badge_chronicle_master':
+        return _totalXp >= badge.requiredXp;
+      default:
+        return _totalXp >= badge.requiredXp;
+    }
+  }
+
+  Future<List<HeritageBadge>> _syncUnlockedBadges() async {
+    final newlyUnlocked = <HeritageBadge>[];
+    final nextIds = Set<String>.from(_unlockedBadgeIds);
+
+    for (final badge in HeritageBadge.catalog) {
+      if (!nextIds.contains(badge.id) && _meetsBadgeCriteria(badge)) {
+        nextIds.add(badge.id);
+        newlyUnlocked.add(
+          badge.copyWith(isUnlocked: true, unlockedAt: _clock()),
+        );
+      }
+    }
+
+    if (newlyUnlocked.isNotEmpty) {
+      _unlockedBadgeIds = nextIds;
+      await storage.saveUnlockedBadges(nextIds, userId: _activeUserId);
+    }
+    return newlyUnlocked;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Quiz Sessions & Settings
+  // ---------------------------------------------------------------------------
+
+  List<QuizQuestion> buildQuizSession({
+    String? categoryId,
+    QuizDifficulty? difficulty,
+    QuizQuestionType? questionType,
+    QuizMode mode = QuizMode.practice,
+    int limit = 10,
+    bool shuffle = true,
+    Random? random,
+  }) {
+    return _quizEngine.buildSession(
+      categoryId: categoryId,
+      difficulty: difficulty,
+      questionType: questionType,
+      mode: mode,
+      mistakeBankIds: _mistakeBankIds,
+      limit: limit,
+      shuffle: shuffle,
+      random: random,
+    );
+  }
+
+  /// Evaluates and persists a completed quiz session, returning evaluation + newly unlocked badges.
+  Future<({QuizEvaluation evaluation, List<HeritageBadge> newlyUnlocked})>
+      recordQuizAnswers({
+    required String attemptId,
+    required QuizMode mode,
+    required List<QuestionAnswerRecord> answers,
+    required DateTime startedAt,
+    DateTime? completedAt,
+    String categoryId = 'all',
+    QuizDifficulty? difficultyFilter,
+    QuizQuestionType? questionTypeFilter,
+    int? timeLimitSeconds,
+  }) async {
+    final evaluation = _quizEngine.evaluateAttempt(
+      attemptId: attemptId,
+      mode: mode,
+      answers: answers,
+      startedAt: startedAt,
+      completedAt: completedAt ?? _clock(),
+      categoryId: categoryId,
+      difficultyFilter: difficultyFilter,
+      questionTypeFilter: questionTypeFilter,
+      timeLimitSeconds: timeLimitSeconds ?? _timerDurationSeconds,
+      previousStreak: _currentStreak,
+      previousMistakeBankIds: _mistakeBankIds,
+    );
+
+    await storage.recordQuizEvaluation(
+      evaluation,
+      learner: _activeProfile,
+      userId: _activeUserId,
+    );
+
+    _profiles = storage.loadProfiles();
+    _activeProfile = storage.loadActiveProfile();
+    _scoreboard = storage.loadScoreboard();
+    _hydrateActiveUserData();
+
+    final newlyUnlocked = await _syncUnlockedBadges();
+    notifyListeners();
+
+    return (evaluation: evaluation, newlyUnlocked: newlyUnlocked);
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    if (_themeMode == mode) return;
+    _themeMode = mode;
+    await storage.saveThemeMode(mode);
+    _settings = storage.loadSettings();
+    notifyListeners();
+  }
+
+  Future<void> setTimerDurationSeconds(int seconds) async {
+    final clamped = max(5, seconds);
+    if (_timerDurationSeconds == clamped) return;
+    _timerDurationSeconds = clamped;
+    await storage.saveTimerDurationSeconds(clamped);
+    _settings = storage.loadSettings();
+    notifyListeners();
+  }
+}
