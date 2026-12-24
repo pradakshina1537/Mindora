@@ -4,6 +4,26 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [934ebc6] - 2026-12-24 12:31:24 IST
+
+- **Progression**: `7ca5382` --> `4de0a86` --> `934ebc6`
+- **Old Commit Hash**: `7ca5382` (changelog commit: `4de0a86`)
+- **New Commit Hash**: `934ebc6`
+- **Timestamp (IST)**: `2026-12-24 12:31:24 IST`
+- **Commit Message**: `fifth commit`
+
+### Progression Summary
+Added LearnerProfile model with 6 LearnerAvatar options, optional 4-digit PIN validation, and guest mode.
+Added ScoreboardEntry and HeritageBadge models with full JSON serialization and badge tier presets.
+Verified with flutter analyze (0 issues) and 15/15 passing tests including profile_models_test.dart.
+
+### Keylogger Report
+Latest log setup/keylogger/Windows/logs/2026-12-24__12-09-48.log (887 bytes) captures this prompt in PROMPT.md - mindora - Visual Studio Code.
+It records requesting LearnerProfile, ScoreboardEntry, and HeritageBadge models with 6 avatars, optional 4-digit PIN, and guest support.
+These recorded user instructions directly match the new models, unit tests, and commit 934ebc6.
+
+---
+
 ## [7ca5382] - 2026-12-24 12:27:52 IST
 
 - **Progression**: `d9020c1` --> `5c3e17b` --> `7ca5382`
