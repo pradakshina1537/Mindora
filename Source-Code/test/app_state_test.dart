@@ -182,4 +182,184 @@ void main() {
       );
     });
   });
+
+  group('AppState mastery, improvement delta & benchmark leaderboard', () {
+    test('calculates category mastery across studied topics and quizzes',
+        () async {
+      await appState.registerProfile(displayName: 'Kavya');
+
+      await appState.markTopicStudied('topic_05_brihadisvara');
+      await appState.markTopicStudied('topic_06_ajanta_ellora');
+
+      await appState.recordQuizAnswers(
+        attemptId: 'att_mastery_01',
+        mode: QuizMode.practice,
+        categoryId: 'indian_heritage',
+        startedAt: fakeNow,
+        completedAt: fakeNow.add(const Duration(seconds: 40)),
+        answers: const <QuestionAnswerRecord>[
+          QuestionAnswerRecord(
+            questionId: 'qq_011',
+            selectedIndex: 0,
+            correctIndex: 0,
+            isCorrect: true,
+          ),
+          QuestionAnswerRecord(
+            questionId: 'qq_012',
+            selectedIndex: 0,
+            correctIndex: 0,
+            isCorrect: true,
+          ),
+        ],
+      );
+
+      final mastery = appState.masteryForCategory('indian_heritage');
+      expect(mastery.totalTopics, 4);
+      expect(mastery.studiedTopics, 2);
+      expect(mastery.totalQuestions, 10);
+      expect(mastery.attemptsCount, 1);
+      expect(mastery.bestAccuracyPercent, 100);
+      // 0.5 studied * 40 + 1.0 accuracy * 60 = 80%
+      expect(mastery.masteryPercent, 80);
+      expect(mastery.masteryLabel, 'Proficient');
+
+      expect(appState.categoryMasteries.length, 10);
+      expect(appState.topMasteredCategories.first.category.id, 'indian_heritage');
+    });
+
+    test('calculates improvement delta between latest and previous attempts',
+        () async {
+      await appState.registerProfile(displayName: 'Rohan');
+
+      final emptyDelta = appState.overallImprovementDelta;
+      expect(emptyDelta.hasComparison, isFalse);
+      expect(emptyDelta.formattedAccuracyDelta, 'New');
+
+      await appState.recordQuizAnswers(
+        attemptId: 'att_d1',
+        mode: QuizMode.practice,
+        categoryId: 'ancient_wonders',
+        startedAt: fakeNow,
+        completedAt: fakeNow.add(const Duration(seconds: 30)),
+        answers: const <QuestionAnswerRecord>[
+          QuestionAnswerRecord(
+            questionId: 'qq_001',
+            selectedIndex: 0,
+            correctIndex: 0,
+            isCorrect: true,
+            difficulty: QuizDifficulty.easy,
+          ),
+          QuestionAnswerRecord(
+            questionId: 'qq_002',
+            selectedIndex: 2,
+            correctIndex: 0,
+            isCorrect: false,
+            difficulty: QuizDifficulty.medium,
+          ),
+        ],
+      );
+
+      final singleDelta = appState.calculateImprovementDelta(
+        categoryId: 'ancient_wonders',
+      );
+      expect(singleDelta.hasComparison, isFalse);
+      expect(singleDelta.latestAccuracyPercent, 50);
+
+      await appState.recordQuizAnswers(
+        attemptId: 'att_d2',
+        mode: QuizMode.timed,
+        categoryId: 'ancient_wonders',
+        startedAt: fakeNow.add(const Duration(minutes: 5)),
+        completedAt: fakeNow.add(const Duration(minutes: 5, seconds: 25)),
+        answers: const <QuestionAnswerRecord>[
+          QuestionAnswerRecord(
+            questionId: 'qq_001',
+            selectedIndex: 0,
+            correctIndex: 0,
+            isCorrect: true,
+            difficulty: QuizDifficulty.easy,
+            timeSpentSeconds: 5,
+          ),
+          QuestionAnswerRecord(
+            questionId: 'qq_002',
+            selectedIndex: 0,
+            correctIndex: 0,
+            isCorrect: true,
+            difficulty: QuizDifficulty.medium,
+            timeSpentSeconds: 6,
+          ),
+        ],
+      );
+
+      final delta = appState.calculateImprovementDelta(
+        categoryId: 'ancient_wonders',
+      );
+      expect(delta.hasComparison, isTrue);
+      expect(delta.previousAccuracyPercent, 50);
+      expect(delta.latestAccuracyPercent, 100);
+      expect(delta.accuracyDeltaPercent, 50);
+      expect(delta.formattedAccuracyDelta, '+50%');
+      expect(delta.isImproved, isTrue);
+      expect(delta.xpDelta, greaterThan(0));
+    });
+
+    test('sorts offline benchmark scholar leaderboard across all sort modes',
+        () async {
+      await appState.registerProfile(displayName: 'Vikram');
+
+      await appState.recordQuizAnswers(
+        attemptId: 'att_lb_01',
+        mode: QuizMode.timed,
+        categoryId: 'indian_heritage',
+        startedAt: fakeNow,
+        completedAt: fakeNow.add(const Duration(seconds: 35)),
+        answers: const <QuestionAnswerRecord>[
+          QuestionAnswerRecord(
+            questionId: 'qq_011',
+            selectedIndex: 0,
+            correctIndex: 0,
+            isCorrect: true,
+            difficulty: QuizDifficulty.hard,
+            timeSpentSeconds: 5,
+          ),
+          QuestionAnswerRecord(
+            questionId: 'qq_012',
+            selectedIndex: 0,
+            correctIndex: 0,
+            isCorrect: true,
+            difficulty: QuizDifficulty.hard,
+            timeSpentSeconds: 5,
+          ),
+        ],
+      );
+
+      final byXp = appState.getBenchmarkScholarLeaderboard(
+        sortBy: LeaderboardSortMode.highestXp,
+      );
+      expect(byXp.length, 6);
+      expect(byXp.first.displayName, 'Dr. Meera Iyer');
+      expect(
+        appState.activeLearnerLeaderboardRank(
+          sortBy: LeaderboardSortMode.highestXp,
+        ),
+        isNotNull,
+      );
+
+      final byTime = appState.getBenchmarkScholarLeaderboard(
+        sortBy: LeaderboardSortMode.fastestTime,
+      );
+      expect(byTime.first.displayName, 'Vikram');
+      expect(byTime.first.durationSeconds, 35);
+
+      final byAcc = appState.getBenchmarkScholarLeaderboard(
+        sortBy: LeaderboardSortMode.highestAccuracy,
+      );
+      expect(byAcc.first.accuracyPercent, 100);
+
+      final indianOnly = appState.getBenchmarkScholarLeaderboard(
+        categoryId: 'indian_heritage',
+      );
+      expect(indianOnly.length, 2);
+    });
+  });
 }

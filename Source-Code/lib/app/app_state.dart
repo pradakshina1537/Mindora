@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/heritage_topics_data.dart';
+import '../data/quiz_question_data.dart';
 import '../models/heritage_badge.dart';
 import '../models/heritage_category.dart';
 import '../models/heritage_topic.dart';
@@ -43,6 +44,83 @@ class RankTier {
 
   final String title;
   final int minXp;
+}
+
+/// Sorting criteria for the offline benchmark scholar leaderboard.
+enum LeaderboardSortMode {
+  highestXp,
+  highestAccuracy,
+  fastestTime,
+  mostRecent,
+}
+
+/// Per-category learning and quiz mastery summary.
+class CategoryMastery {
+  const CategoryMastery({
+    required this.category,
+    required this.totalTopics,
+    required this.studiedTopics,
+    required this.totalQuestions,
+    required this.attemptsCount,
+    required this.bestAccuracyPercent,
+    required this.latestAccuracyPercent,
+    required this.averageAccuracyPercent,
+    required this.masteryPercent,
+  });
+
+  final HeritageCategory category;
+  final int totalTopics;
+  final int studiedTopics;
+  final int totalQuestions;
+  final int attemptsCount;
+  final int bestAccuracyPercent;
+  final int latestAccuracyPercent;
+  final int averageAccuracyPercent;
+  final int masteryPercent;
+
+  String get masteryLabel {
+    if (masteryPercent >= 85) return 'Mastered';
+    if (masteryPercent >= 60) return 'Proficient';
+    if (masteryPercent >= 25) return 'Exploring';
+    return 'Novice';
+  }
+}
+
+/// Score and XP comparison between the latest and previous quiz attempts.
+class ImprovementDelta {
+  const ImprovementDelta({
+    required this.categoryId,
+    required this.latestAccuracyPercent,
+    required this.previousAccuracyPercent,
+    required this.accuracyDeltaPercent,
+    required this.latestXp,
+    required this.previousXp,
+    required this.xpDelta,
+  });
+
+  final String categoryId;
+  final int latestAccuracyPercent;
+  final int? previousAccuracyPercent;
+  final int accuracyDeltaPercent;
+  final int latestXp;
+  final int? previousXp;
+  final int xpDelta;
+
+  bool get hasComparison => previousAccuracyPercent != null;
+  bool get isImproved =>
+      accuracyDeltaPercent > 0 || (accuracyDeltaPercent == 0 && xpDelta > 0);
+
+  String get formattedAccuracyDelta {
+    if (!hasComparison) return 'New';
+    if (accuracyDeltaPercent > 0) return '+$accuracyDeltaPercent%';
+    return '$accuracyDeltaPercent%';
+  }
+
+  String get formattedXpDelta {
+    if (previousXp == null) return 'New';
+    if (xpDelta > 0) return '+$xpDelta XP';
+    return '$xpDelta XP';
+  }
 }
 
 /// Application state extending [ChangeNotifier] for hydration, auth, topic
@@ -602,4 +680,303 @@ class AppState extends ChangeNotifier {
     _settings = storage.loadSettings();
     notifyListeners();
   }
+
+  // ---------------------------------------------------------------------------
+  // Category Mastery & Improvement Delta Calculations
+  // ---------------------------------------------------------------------------
+
+  List<QuizAttempt> _sortedAttemptsForCategory(String categoryId) {
+    final normalized = categoryId.trim();
+    final filterByCategory = normalized.isNotEmpty && normalized != 'all';
+    final matching = _quizAttempts.where((a) {
+      if (!filterByCategory) return true;
+      return a.categoryId == normalized;
+    }).toList(growable: true);
+
+    matching.sort((a, b) {
+      final aTime = a.completedAt ?? a.startedAt;
+      final bTime = b.completedAt ?? b.startedAt;
+      return bTime.compareTo(aTime);
+    });
+    return matching;
+  }
+
+  /// Calculates mastery breakdown for [categoryId] across studied topics and quizzes.
+  CategoryMastery masteryForCategory(String categoryId) {
+    final category = _categories.firstWhere(
+      (c) => c.id == categoryId,
+      orElse: () => HeritageCategory.fromId(categoryId),
+    );
+    final categoryTopics =
+        _topics.where((t) => t.categoryId == category.id).toList();
+    final studiedCount =
+        categoryTopics.where((t) => _studiedTopics.contains(t.id)).length;
+    final totalTopics = categoryTopics.length;
+    final totalQuestions = _quizEngine.filterQuestions(categoryId: category.id).length;
+
+    final attempts = _sortedAttemptsForCategory(category.id);
+    if (attempts.isEmpty) {
+      final studiedRatio = totalTopics == 0 ? 0.0 : studiedCount / totalTopics;
+      final masteryPercent = (studiedRatio * 40).round().clamp(0, 100);
+      return CategoryMastery(
+        category: category,
+        totalTopics: totalTopics,
+        studiedTopics: studiedCount,
+        totalQuestions: totalQuestions,
+        attemptsCount: 0,
+        bestAccuracyPercent: 0,
+        latestAccuracyPercent: 0,
+        averageAccuracyPercent: 0,
+        masteryPercent: masteryPercent,
+      );
+    }
+
+    int bestAcc = 0;
+    int sumAcc = 0;
+    for (final attempt in attempts) {
+      final acc = attempt.accuracyPercent;
+      if (acc > bestAcc) bestAcc = acc;
+      sumAcc += acc;
+    }
+
+    final latestAcc = attempts.first.accuracyPercent;
+    final avgAcc = (sumAcc / attempts.length).round();
+    final studiedRatio = totalTopics == 0 ? 0.0 : studiedCount / totalTopics;
+    final quizRatio = bestAcc / 100.0;
+    final masteryPercent =
+        ((studiedRatio * 0.4 + quizRatio * 0.6) * 100).round().clamp(0, 100);
+
+    return CategoryMastery(
+      category: category,
+      totalTopics: totalTopics,
+      studiedTopics: studiedCount,
+      totalQuestions: totalQuestions,
+      attemptsCount: attempts.length,
+      bestAccuracyPercent: bestAcc,
+      latestAccuracyPercent: latestAcc,
+      averageAccuracyPercent: avgAcc,
+      masteryPercent: masteryPercent,
+    );
+  }
+
+  /// Mastery summary for every heritage category in catalog order.
+  List<CategoryMastery> get categoryMasteries => _categories
+      .map((category) => masteryForCategory(category.id))
+      .toList(growable: false);
+
+  /// Categories sorted by highest mastery percentage first.
+  List<CategoryMastery> get topMasteredCategories {
+    final sorted = categoryMasteries.toList(growable: true);
+    sorted.sort((a, b) {
+      final byMastery = b.masteryPercent.compareTo(a.masteryPercent);
+      if (byMastery != 0) return byMastery;
+      return b.bestAccuracyPercent.compareTo(a.bestAccuracyPercent);
+    });
+    return List<CategoryMastery>.unmodifiable(sorted);
+  }
+
+  /// Computes accuracy and XP deltas between the two most recent attempts.
+  ImprovementDelta calculateImprovementDelta({String categoryId = 'all'}) {
+    final attempts = _sortedAttemptsForCategory(categoryId);
+    if (attempts.isEmpty) {
+      return ImprovementDelta(
+        categoryId: categoryId,
+        latestAccuracyPercent: 0,
+        previousAccuracyPercent: null,
+        accuracyDeltaPercent: 0,
+        latestXp: 0,
+        previousXp: null,
+        xpDelta: 0,
+      );
+    }
+
+    final latest = attempts.first;
+    if (attempts.length == 1) {
+      return ImprovementDelta(
+        categoryId: categoryId,
+        latestAccuracyPercent: latest.accuracyPercent,
+        previousAccuracyPercent: null,
+        accuracyDeltaPercent: 0,
+        latestXp: latest.xpEarned,
+        previousXp: null,
+        xpDelta: 0,
+      );
+    }
+
+    final previous = attempts[1];
+    return ImprovementDelta(
+      categoryId: categoryId,
+      latestAccuracyPercent: latest.accuracyPercent,
+      previousAccuracyPercent: previous.accuracyPercent,
+      accuracyDeltaPercent: latest.accuracyPercent - previous.accuracyPercent,
+      latestXp: latest.xpEarned,
+      previousXp: previous.xpEarned,
+      xpDelta: latest.xpEarned - previous.xpEarned,
+    );
+  }
+
+  ImprovementDelta get overallImprovementDelta => calculateImprovementDelta();
+
+  // ---------------------------------------------------------------------------
+  // Offline Benchmark Scholar Leaderboard
+  // ---------------------------------------------------------------------------
+
+  static final List<ScoreboardEntry> benchmarkScholars =
+      List<ScoreboardEntry>.unmodifiable(<ScoreboardEntry>[
+    ScoreboardEntry(
+      id: 'scholar_meera',
+      learnerId: 'benchmark_meera',
+      displayName: 'Dr. Meera Iyer',
+      avatar: LearnerAvatar.scholar,
+      mode: QuizMode.timed,
+      categoryId: 'indian_heritage',
+      score: 10,
+      totalQuestions: 10,
+      xpEarned: 220,
+      durationSeconds: 68,
+      achievedAt: DateTime.utc(2026, 12, 20, 9, 30),
+    ),
+    ScoreboardEntry(
+      id: 'scholar_julian',
+      learnerId: 'benchmark_julian',
+      displayName: 'Prof. Julian Vance',
+      avatar: LearnerAvatar.chronicler,
+      mode: QuizMode.timed,
+      categoryId: 'ancient_wonders',
+      score: 9,
+      totalQuestions: 10,
+      xpEarned: 185,
+      durationSeconds: 74,
+      achievedAt: DateTime.utc(2026, 12, 21, 14, 15),
+    ),
+    ScoreboardEntry(
+      id: 'scholar_kenji',
+      learnerId: 'benchmark_kenji',
+      displayName: 'Kenji Sato',
+      avatar: LearnerAvatar.architect,
+      mode: QuizMode.practice,
+      categoryId: 'world_monuments',
+      score: 9,
+      totalQuestions: 10,
+      xpEarned: 160,
+      durationSeconds: 82,
+      achievedAt: DateTime.utc(2026, 12, 22, 11, 0),
+    ),
+    ScoreboardEntry(
+      id: 'scholar_amina',
+      learnerId: 'benchmark_amina',
+      displayName: 'Amina Diallo',
+      avatar: LearnerAvatar.navigator,
+      mode: QuizMode.timed,
+      categoryId: 'maritime_silk_routes',
+      score: 8,
+      totalQuestions: 10,
+      xpEarned: 135,
+      durationSeconds: 61,
+      achievedAt: DateTime.utc(2026, 12, 23, 16, 40),
+    ),
+    ScoreboardEntry(
+      id: 'scholar_elena',
+      learnerId: 'benchmark_elena',
+      displayName: 'Elena Rossi',
+      avatar: LearnerAvatar.artisan,
+      mode: QuizMode.practice,
+      categoryId: 'art_architecture',
+      score: 7,
+      totalQuestions: 10,
+      xpEarned: 95,
+      durationSeconds: 95,
+      achievedAt: DateTime.utc(2026, 12, 19, 10, 5),
+    ),
+  ]);
+
+  /// Returns a sorted offline leaderboard combining learner runs and benchmark scholars.
+  List<ScoreboardEntry> getBenchmarkScholarLeaderboard({
+    LeaderboardSortMode sortBy = LeaderboardSortMode.highestXp,
+    String categoryId = 'all',
+    bool includeBenchmarkScholars = true,
+    bool includeLocalRuns = true,
+  }) {
+    final normalizedCategory = categoryId.trim();
+    final filterByCategory =
+        normalizedCategory.isNotEmpty && normalizedCategory != 'all';
+
+    final merged = <String, ScoreboardEntry>{};
+
+    if (includeBenchmarkScholars) {
+      for (final scholar in benchmarkScholars) {
+        if (!filterByCategory || scholar.categoryId == normalizedCategory) {
+          merged[scholar.id] = scholar;
+        }
+      }
+    }
+
+    if (includeLocalRuns) {
+      for (final entry in _scoreboard) {
+        if (!filterByCategory || entry.categoryId == normalizedCategory) {
+          merged[entry.id] = entry;
+        }
+      }
+    }
+
+    final list = merged.values.toList(growable: true);
+    list.sort((a, b) => _compareScoreboardEntries(a, b, sortBy));
+    return List<ScoreboardEntry>.unmodifiable(list);
+  }
+
+  /// Returns the 1-based rank of the active learner on the sorted leaderboard, if present.
+  int? activeLearnerLeaderboardRank({
+    LeaderboardSortMode sortBy = LeaderboardSortMode.highestXp,
+    String categoryId = 'all',
+  }) {
+    final activeId = _activeUserId;
+    if (activeId == null) return null;
+    final board = getBenchmarkScholarLeaderboard(
+      sortBy: sortBy,
+      categoryId: categoryId,
+    );
+    final idx = board.indexWhere((e) => e.learnerId == activeId);
+    return idx == -1 ? null : idx + 1;
+  }
+
+  static int _compareScoreboardEntries(
+    ScoreboardEntry a,
+    ScoreboardEntry b,
+    LeaderboardSortMode sortBy,
+  ) {
+    switch (sortBy) {
+      case LeaderboardSortMode.highestXp:
+        final byXp = b.xpEarned.compareTo(a.xpEarned);
+        if (byXp != 0) return byXp;
+        final byAcc = b.accuracyPercent.compareTo(a.accuracyPercent);
+        if (byAcc != 0) return byAcc;
+        return a.durationSeconds.compareTo(b.durationSeconds);
+
+      case LeaderboardSortMode.highestAccuracy:
+        final byAcc = b.accuracyPercent.compareTo(a.accuracyPercent);
+        if (byAcc != 0) return byAcc;
+        final byScore = b.score.compareTo(a.score);
+        if (byScore != 0) return byScore;
+        return b.xpEarned.compareTo(a.xpEarned);
+
+      case LeaderboardSortMode.fastestTime:
+        final aDuration = a.durationSeconds <= 0 ? 1 << 30 : a.durationSeconds;
+        final bDuration = b.durationSeconds <= 0 ? 1 << 30 : b.durationSeconds;
+        final byTime = aDuration.compareTo(bDuration);
+        if (byTime != 0) return byTime;
+        return b.accuracyPercent.compareTo(a.accuracyPercent);
+
+      case LeaderboardSortMode.mostRecent:
+        final byDate = b.achievedAt.compareTo(a.achievedAt);
+        if (byDate != 0) return byDate;
+        return b.xpEarned.compareTo(a.xpEarned);
+    }
+  }
+
+  /// Exposes total question count helper cleanly when summarizing mastery.
+  int totalQuestionCountForCategory(String categoryId) =>
+      questionsForCategory(categoryId).length;
 }
+
+/// Convenience alias matching store naming.
+typedef AppStore = AppState;
