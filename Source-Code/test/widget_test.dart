@@ -86,13 +86,15 @@ void main() {
       await tester.tap(submitFinder);
       await tester.pumpAndSettle();
 
-      // MainShell header shows HeritageLogo.header and 4 navigation tabs.
+      // HomeShell header shows HeritageLogo.header and 5 navigation tabs.
       expect(find.text('Welcome, Aarav'), findsOneWidget);
       expect(find.byType(HeritageLogo), findsOneWidget);
-      expect(find.text('Home'), findsOneWidget);
+      expect(find.byType(IndexedStack), findsOneWidget);
       expect(find.text('Explore'), findsOneWidget);
-      expect(find.text('Stats'), findsOneWidget);
-      expect(find.text('Settings'), findsOneWidget);
+      expect(find.text('Quiz'), findsOneWidget);
+      expect(find.text('Scores'), findsOneWidget);
+      expect(find.text('Progress'), findsOneWidget);
+      expect(find.text('Saved'), findsOneWidget);
 
       // Verify profile was persisted via ProgressStorageService.
       expect(progressStorage.loadActiveProfile()?.displayName, 'Aarav');
