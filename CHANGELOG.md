@@ -4,6 +4,26 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [8ad28b8] - 2026-12-24 12:38:25 IST
+
+- **Progression**: `934ebc6` --> `b471ca4` --> `8ad28b8`
+- **Old Commit Hash**: `934ebc6` (changelog commit: `b471ca4`)
+- **New Commit Hash**: `8ad28b8`
+- **Timestamp (IST)**: `2026-12-24 12:38:25 IST`
+- **Commit Message**: `sixth commit`
+
+### Progression Summary
+Populated heritage_topics_data.dart with 10 HeritageCategory groups, 36 curated HeritageTopic items, and 72 structured LearningFact entries.
+Every learning fact includes id, title, region, era, summary, tags, factText, example, and historicalContext, plus lookup helpers.
+Verified dataset integrity with flutter analyze (0 issues) and 18/18 passing tests.
+
+### Keylogger Report
+Latest log setup/keylogger/Windows/logs/2026-12-24__12-09-48.log (1174 bytes) records this prompt in PROMPT.md - mindora - Visual Studio Code.
+It captures requesting heritage_topics_data.dart with 10 heritage categories, 36 curated topics, and 72 facts with examples and historical context.
+It also records committing with the numbered commit name, matching sixth commit (8ad28b8).
+
+---
+
 ## [934ebc6] - 2026-12-24 12:31:24 IST
 
 - **Progression**: `7ca5382` --> `4de0a86` --> `934ebc6`
