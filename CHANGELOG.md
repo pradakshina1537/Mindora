@@ -4,6 +4,26 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [9f08ff3] - 2026-12-24 13:03:50 IST
+
+- **Progression**: `632fa30` --> `12d7420` --> `9f08ff3`
+- **Old Commit Hash**: `632fa30` (changelog commit: `12d7420`)
+- **New Commit Hash**: `9f08ff3`
+- **Timestamp (IST)**: `2026-12-24 13:03:50 IST`
+- **Commit Message**: `ninth commit`
+
+### Progression Summary
+Implemented ProgressStorageService backed by SharedPreferences for profiles and active user ID.
+Added per-user persistence for bookmarks, studied topics, quiz attempts, mistakes, XP, and streaks.
+Added theme mode and timer duration persistence with flutter analyze (0 issues) and 31/31 passing tests.
+
+### Keylogger Report
+Latest log setup/keylogger/Windows/logs/2026-12-24__13-00-00.log (9 bytes) captures the tail (_duration) after the 13:00 log rotation.
+The preceding log 2026-12-24__12-09-48.log began typing the ProgressStorageService prompt in PROMPT.md.
+Together both logs align with ProgressStorageService, progress_storage_service_test.dart, and commit 9f08ff3.
+
+---
+
 ## [632fa30] - 2026-12-24 12:59:33 IST
 
 - **Progression**: `b46c65d` --> `c16b2a5` --> `632fa30`
