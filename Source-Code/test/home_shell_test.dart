@@ -70,8 +70,19 @@ void main() {
       await tester.pumpWidget(MindoraApp(appState: state));
       await tester.pumpAndSettle();
 
-      // Enter search text on Explore tab.
+      // Scroll to and enter search text on Explore tab.
+      final exploreScrollable = find
+          .descendant(
+            of: find.byKey(const Key('explore_list_view')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
       final searchFinder = find.byKey(const Key('explore_search_field'));
+      await tester.scrollUntilVisible(
+        searchFinder,
+        200,
+        scrollable: exploreScrollable,
+      );
       await tester.enterText(searchFinder, 'Petra');
       await tester.pumpAndSettle();
       expect(find.text('Curated Topics (1)'), findsOneWidget);
@@ -96,8 +107,19 @@ void main() {
       await tester.pumpWidget(MindoraApp(appState: state));
       await tester.pumpAndSettle();
 
+      final exploreScrollable = find
+          .descendant(
+            of: find.byKey(const Key('explore_list_view')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
       final bookmarkFinder =
           find.byKey(const Key('bookmark_topic_topic_01_giza'));
+      await tester.scrollUntilVisible(
+        bookmarkFinder,
+        250,
+        scrollable: exploreScrollable,
+      );
       await tester.ensureVisible(bookmarkFinder);
       await tester.pumpAndSettle();
       await tester.tap(bookmarkFinder);

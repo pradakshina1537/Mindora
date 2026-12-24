@@ -8,7 +8,9 @@ import '../screens/quiz_screen.dart';
 import '../screens/settings_screen.dart';
 import '../services/quiz_engine.dart';
 import '../widgets/badge_chip.dart';
+import '../widgets/daily_spotlight_card.dart';
 import '../widgets/heritage_logo.dart';
+import '../widgets/topic_card.dart';
 import 'app_state.dart';
 
 /// Five-destination Material 3 navigation shell (`Explore`, `Quiz`, `Scores`,
@@ -205,11 +207,13 @@ class _ExploreTabState extends State<_ExploreTab> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final state = widget.appState;
-    final spotlight = state.dailyTopicSpotlight;
+    final spotlightTopic = state.dailyTopicSpotlight;
+    final spotlightFact = state.dailyFactSpotlight;
     final topics = state.filteredTopics;
     final playerName = state.activeProfile?.displayName ?? 'Heritage Explorer';
 
     return ListView(
+      key: const Key('explore_list_view'),
       padding: const EdgeInsets.all(16),
       children: <Widget>[
         Card(
@@ -233,46 +237,25 @@ class _ExploreTabState extends State<_ExploreTab> {
                     color: colors.onPrimaryContainer,
                   ),
                 ),
-                if (spotlight != null) ...<Widget>[
-                  const SizedBox(height: 10),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: colors.surface.withValues(alpha: 0.72),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          'Daily Spotlight • ${spotlight.era}',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: colors.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          spotlight.title,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          spotlight.summary,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
         ),
+        if (spotlightFact != null) ...<Widget>[
+          const SizedBox(height: 12),
+          DailySpotlightCard(
+            fact: spotlightFact,
+            topic: spotlightTopic,
+            isBookmarked: spotlightTopic != null &&
+                state.bookmarks.contains(spotlightTopic.id),
+            onBookmarkToggle: spotlightTopic == null
+                ? null
+                : () => state.toggleBookmark(spotlightTopic.id),
+            onTap: spotlightTopic == null
+                ? null
+                : () => state.markTopicStudied(spotlightTopic.id),
+          ),
+        ],
         const SizedBox(height: 14),
         TextField(
           key: const Key('explore_search_field'),
@@ -351,45 +334,14 @@ class _TopicTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isSaved = appState.bookmarks.contains(topic.id);
-    final isStudied = appState.studiedTopics.contains(topic.id);
-
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Card(
-        child: ListTile(
-          title: Text(
-            topic.title,
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          subtitle: Text('${topic.region} • ${topic.era}\n${topic.summary}'),
-          isThreeLine: true,
-          trailing: Wrap(
-            spacing: 4,
-            children: <Widget>[
-              IconButton(
-                tooltip: isStudied ? 'Studied' : 'Mark Studied',
-                icon: Icon(
-                  isStudied
-                      ? Icons.check_circle
-                      : Icons.check_circle_outline,
-                  color: isStudied
-                      ? Theme.of(context).colorScheme.primary
-                      : null,
-                ),
-                onPressed: () => appState.markTopicStudied(topic.id),
-              ),
-              IconButton(
-                key: Key('bookmark_topic_${topic.id}'),
-                tooltip: isSaved ? 'Remove Bookmark' : 'Save Topic',
-                icon: Icon(
-                  isSaved ? Icons.bookmark : Icons.bookmark_border,
-                ),
-                onPressed: () => appState.toggleBookmark(topic.id),
-              ),
-            ],
-          ),
-        ),
+      child: TopicCard(
+        topic: topic,
+        isBookmarked: appState.bookmarks.contains(topic.id),
+        isStudied: appState.studiedTopics.contains(topic.id),
+        onBookmarkToggle: () => appState.toggleBookmark(topic.id),
+        onMarkStudied: () => appState.markTopicStudied(topic.id),
       ),
     );
   }
