@@ -4,6 +4,26 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [632fa30] - 2026-12-24 12:59:33 IST
+
+- **Progression**: `b46c65d` --> `c16b2a5` --> `632fa30`
+- **Old Commit Hash**: `b46c65d` (changelog commit: `c16b2a5`)
+- **New Commit Hash**: `632fa30`
+- **Timestamp (IST)**: `2026-12-24 12:59:33 IST`
+- **Commit Message**: `eighth commit`
+
+### Progression Summary
+Implemented QuizEngine filtering across category, difficulty, question type, and mistake bank IDs.
+Added evaluateAttempt to compute scores, streaks, durations, mistake-bank updates, and XP rewards.
+Added duration/score/XP/streak formatting helpers with flutter analyze (0 issues) and 27/27 passing tests.
+
+### Keylogger Report
+Latest log setup/keylogger/Windows/logs/2026-12-24__12-09-48.log (2256 bytes) records this prompt in PROMPT.md - mindora - Visual Studio Code.
+It captures requesting QuizEngine pool filtering, scoring, streaks, durations, formatting, and XP rewards.
+These recorded instructions align directly with quiz_engine.dart, quiz_engine_test.dart, and commit 632fa30.
+
+---
+
 ## [b46c65d] - 2026-12-24 12:49:41 IST
 
 - **Progression**: `8ad28b8` --> `53c1981` --> `b46c65d`
