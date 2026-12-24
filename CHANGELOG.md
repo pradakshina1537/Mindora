@@ -4,6 +4,26 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [af992a5] - 2026-12-24 13:18:28 IST
+
+- **Progression**: `51a8691` --> `547e249` --> `af992a5`
+- **Old Commit Hash**: `51a8691` (changelog commit: `547e249`)
+- **New Commit Hash**: `af992a5`
+- **Timestamp (IST)**: `2026-12-24 13:18:28 IST`
+- **Commit Message**: `eleventh commit`
+
+### Progression Summary
+Added CategoryMastery calculations to AppState (AppStore) combining studied topics and best quiz accuracy across all 10 categories.
+Added ImprovementDelta calculations comparing latest vs previous accuracy and XP attempts.
+Added offline benchmark scholar leaderboard sorting across XP, accuracy, time, and recency with 40/40 passing tests.
+
+### Keylogger Report
+Latest log setup/keylogger/Windows/logs/2026-12-24__13-00-00.log (469 bytes) captures this prompt in PROMPT.md.
+It records requesting category mastery, improvement-delta calculations, and offline benchmark scholar leaderboard sorting.
+These recorded instructions align directly with the updates in app_state.dart, app_state_test.dart, and commit af992a5.
+
+---
+
 ## [51a8691] - 2026-12-24 13:09:31 IST
 
 - **Progression**: `9f08ff3` --> `fe574eb` --> `51a8691`
