@@ -1,10 +1,12 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:mindora/app/app.dart';
+import 'package:mindora/app/app_state.dart';
 import 'package:mindora/app/theme.dart';
 import 'package:mindora/models/user_progress.dart';
+import 'package:mindora/services/progress_storage_service.dart';
 import 'package:mindora/services/storage_service.dart';
 import 'package:mindora/widgets/heritage_logo.dart';
 
@@ -64,16 +66,24 @@ void main() {
     testWidgets('shows HeritageLogo on login screen and transitions to app header',
         (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
-      final storage = await StorageService.create();
+      final progressStorage = await ProgressStorageService.create();
+      final appState = AppState(storage: progressStorage);
+      await appState.hydrate();
 
-      await tester.pumpWidget(MindoraApp(storageService: storage));
+      await tester.pumpWidget(MindoraApp(appState: appState));
 
       // Login screen shows hero HeritageLogo.
       expect(find.text('Mindora'), findsOneWidget);
       expect(find.text('Start Heritage Quiz'), findsOneWidget);
 
-      await tester.enterText(find.byType(TextFormField), 'Aarav');
-      await tester.tap(find.text('Start Heritage Quiz'));
+      await tester.enterText(
+        find.byKey(const Key('create_name_field')),
+        'Aarav',
+      );
+      final submitFinder = find.byKey(const Key('create_submit_button'));
+      await tester.ensureVisible(submitFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(submitFinder);
       await tester.pumpAndSettle();
 
       // MainShell header shows HeritageLogo.header and 4 navigation tabs.
@@ -84,8 +94,8 @@ void main() {
       expect(find.text('Stats'), findsOneWidget);
       expect(find.text('Settings'), findsOneWidget);
 
-      // Verify name was persisted via shared_preferences.
-      expect(storage.loadProgress().playerName, 'Aarav');
+      // Verify profile was persisted via ProgressStorageService.
+      expect(progressStorage.loadActiveProfile()?.displayName, 'Aarav');
     });
 
     test('StorageService saves and loads settings and progress', () async {
