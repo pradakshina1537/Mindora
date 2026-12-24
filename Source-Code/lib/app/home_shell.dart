@@ -1,11 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../models/heritage_category.dart';
 import '../models/heritage_topic.dart';
-import '../models/quiz_attempt.dart';
-import '../models/quiz_question.dart';
 import '../screens/explore_screen.dart';
-import '../screens/quiz_screen.dart';
+import '../screens/quiz_setup_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/topic_detail_screen.dart';
 import '../services/quiz_engine.dart';
@@ -127,7 +124,7 @@ class _HomeShellState extends State<HomeShell> {
                 appState: widget.appState,
                 onOpenSaved: () => setState(() => _selectedIndex = 4),
               ),
-              _QuizTab(
+              QuizSetupScreen(
                 key: const PageStorageKey<String>('tab_quiz'),
                 appState: widget.appState,
               ),
@@ -216,131 +213,6 @@ class _TopicTile extends StatelessWidget {
           );
         },
       ),
-    );
-  }
-}
-
-class _QuizTab extends StatefulWidget {
-  const _QuizTab({super.key, required this.appState});
-
-  final AppState appState;
-
-  @override
-  State<_QuizTab> createState() => _QuizTabState();
-}
-
-class _QuizTabState extends State<_QuizTab> {
-  QuizMode _selectedMode = QuizMode.practice;
-  QuizDifficulty? _selectedDifficulty;
-  HeritageCategory _selectedCategory = HeritageCategory.indianHeritage;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final mistakeCount = widget.appState.mistakeBankIds.length;
-
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: <Widget>[
-        Text(
-          'Select Quiz Mode',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 8),
-        SegmentedButton<QuizMode>(
-          key: const Key('quiz_mode_selector'),
-          segments: QuizMode.values
-              .map(
-                (m) => ButtonSegment<QuizMode>(
-                  value: m,
-                  icon: Icon(m.icon),
-                  label: Text(m.label),
-                ),
-              )
-              .toList(),
-          selected: <QuizMode>{_selectedMode},
-          onSelectionChanged: (selection) {
-            setState(() => _selectedMode = selection.first);
-          },
-        ),
-        const SizedBox(height: 8),
-        Text(
-          _selectedMode == QuizMode.mistakesReview
-              ? '${_selectedMode.description} ($mistakeCount saved)'
-              : _selectedMode.description,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          'Difficulty',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          children: <Widget>[
-            ChoiceChip(
-              label: const Text('Mixed'),
-              selected: _selectedDifficulty == null,
-              onSelected: (_) => setState(() => _selectedDifficulty = null),
-            ),
-            ...QuizDifficulty.values.map(
-              (diff) => ChoiceChip(
-                label: Text(diff.label),
-                selected: _selectedDifficulty == diff,
-                onSelected: (_) => setState(() => _selectedDifficulty = diff),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Text(
-          'Category',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 8),
-        ...widget.appState.categories.map((category) {
-          final isSelected = _selectedCategory.id == category.id;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Card(
-              color: isSelected
-                  ? theme.colorScheme.primaryContainer.withValues(alpha: 0.5)
-                  : null,
-              child: ListTile(
-                leading: Icon(category.icon),
-                title: Text(category.title),
-                subtitle: Text(category.region),
-                trailing: isSelected
-                    ? Icon(Icons.check_circle, color: theme.colorScheme.primary)
-                    : null,
-                onTap: () => setState(() => _selectedCategory = category),
-              ),
-            ),
-          );
-        }),
-        const SizedBox(height: 8),
-        FilledButton.icon(
-          key: const Key('launch_quiz_button'),
-          onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => QuizScreen(category: _selectedCategory),
-              ),
-            );
-          },
-          icon: const Icon(Icons.play_arrow_rounded),
-          label: Text('Start ${_selectedMode.label}'),
-        ),
-      ],
     );
   }
 }

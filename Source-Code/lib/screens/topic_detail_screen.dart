@@ -68,6 +68,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
       MaterialPageRoute<void>(
         builder: (_) => QuizScreen(
           category: _resolveCategory(),
+          appState: widget.appState,
           topicId: widget.topic.id,
           topicTitle: widget.topic.title,
         ),
