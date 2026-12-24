@@ -4,6 +4,26 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [b6eb854] - 2026-12-24 15:11:42 IST
+
+- **Progression**: `c80f3e3` --> `1134012` --> `b6eb854`
+- **Old Commit Hash**: `c80f3e3` (changelog commit: `1134012`)
+- **New Commit Hash**: `b6eb854`
+- **Timestamp (IST)**: `2026-12-24 15:11:42 IST`
+- **Commit Message**: `sixteenth commit`
+
+### Progression Summary
+Built FactExampleTile and TopicDetailScreen with bookmark toggle, studied marking, topic flashcards shortcut, and Practice This Topic.
+Built FlashcardScreen with flippable study cards, Got It and Review Again spaced repetition controls, progress indicator, and +15 Bonus XP.
+Wired both screens into ExploreScreen and HomeShell with flutter analyze (0 issues) and 53/53 passing tests.
+
+### Keylogger Report
+Latest log setup/keylogger/Windows/logs/2026-12-24__15-02-45.log (560 bytes) captures typing this prompt at 2026-12-24T15:02:49 in PROMPT.md.
+It records requesting TopicDetailScreen with FactExampleTile cards, bookmark/studied controls, flashcards shortcut, and Practice This Topic.
+It also captures requesting FlashcardScreen with flippable cards, Got It/Review Again spaced repetition, progress indicator, and +15 bonus XP.
+
+---
+
 ## [c80f3e3] - 2026-12-24 15:00:29 IST
 
 - **Progression**: `d201b56` --> `c9fa461` --> `c80f3e3`
