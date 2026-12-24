@@ -4,6 +4,26 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [7bd9bb6] - 2026-12-24 14:36:55 IST
+
+- **Progression**: `af992a5` --> `1eea277` --> `7bd9bb6`
+- **Old Commit Hash**: `af992a5` (changelog commit: `1eea277`)
+- **New Commit Hash**: `7bd9bb6`
+- **Timestamp (IST)**: `2026-12-24 14:36:55 IST`
+- **Commit Message**: `twelfth commit`
+
+### Progression Summary
+Built LoginScreen featuring HeritageLogo.hero, a Create Account / Sign In toggle, and a 6-avatar picker.
+Added optional 4-digit PIN validation during account creation and PIN unlock verification on sign-in.
+Added quick-switch cards for saved profiles, wired MindoraApp to AppState, and verified 43/43 passing tests.
+
+### Keylogger Report
+Latest log setup/keylogger/Windows/logs/2026-12-24__14-34-00.log (333 bytes) reflects post-rotation Windows unlock and Chrome browser activity.
+The LoginScreen prompt was submitted earlier in Visual Studio Code before the 14:34 log file started.
+Committed implementation changes match the requested LoginScreen features and commit 7bd9bb6.
+
+---
+
 ## [af992a5] - 2026-12-24 13:18:28 IST
 
 - **Progression**: `51a8691` --> `547e249` --> `af992a5`
