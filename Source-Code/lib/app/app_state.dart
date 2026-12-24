@@ -432,7 +432,11 @@ class AppState extends ChangeNotifier {
         final inFacts = topic.facts.any(
           (f) =>
               f.title.toLowerCase().contains(query) ||
-              f.factText.toLowerCase().contains(query),
+              f.factText.toLowerCase().contains(query) ||
+              f.era.toLowerCase().contains(query) ||
+              f.example.toLowerCase().contains(query) ||
+              f.historicalContext.toLowerCase().contains(query) ||
+              f.tags.any((t) => t.toLowerCase().contains(query)),
         );
         if (!inTopic && !inFacts) {
           return false;

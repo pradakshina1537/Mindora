@@ -4,11 +4,11 @@ import '../models/heritage_category.dart';
 import '../models/heritage_topic.dart';
 import '../models/quiz_attempt.dart';
 import '../models/quiz_question.dart';
+import '../screens/explore_screen.dart';
 import '../screens/quiz_screen.dart';
 import '../screens/settings_screen.dart';
 import '../services/quiz_engine.dart';
 import '../widgets/badge_chip.dart';
-import '../widgets/daily_spotlight_card.dart';
 import '../widgets/heritage_logo.dart';
 import '../widgets/topic_card.dart';
 import 'app_state.dart';
@@ -121,9 +121,10 @@ class _HomeShellState extends State<HomeShell> {
             key: const Key('home_shell_indexed_stack'),
             index: _selectedIndex,
             children: <Widget>[
-              _ExploreTab(
+              ExploreScreen(
                 key: const PageStorageKey<String>('tab_explore'),
                 appState: widget.appState,
+                onOpenSaved: () => setState(() => _selectedIndex = 4),
               ),
               _QuizTab(
                 key: const PageStorageKey<String>('tab_quiz'),
@@ -180,145 +181,6 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _ExploreTab extends StatefulWidget {
-  const _ExploreTab({super.key, required this.appState});
-
-  final AppState appState;
-
-  @override
-  State<_ExploreTab> createState() => _ExploreTabState();
-}
-
-class _ExploreTabState extends State<_ExploreTab> {
-  final TextEditingController _searchController = TextEditingController();
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final state = widget.appState;
-    final spotlightTopic = state.dailyTopicSpotlight;
-    final spotlightFact = state.dailyFactSpotlight;
-    final topics = state.filteredTopics;
-    final playerName = state.activeProfile?.displayName ?? 'Heritage Explorer';
-
-    return ListView(
-      key: const Key('explore_list_view'),
-      padding: const EdgeInsets.all(16),
-      children: <Widget>[
-        Card(
-          color: colors.primaryContainer,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  'Welcome, $playerName',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: colors.onPrimaryContainer,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${state.rankTitle} • ${QuizEngine.formatTotalXp(state.totalXp)} • ${QuizEngine.formatStreak(state.currentStreak)}',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onPrimaryContainer,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (spotlightFact != null) ...<Widget>[
-          const SizedBox(height: 12),
-          DailySpotlightCard(
-            fact: spotlightFact,
-            topic: spotlightTopic,
-            isBookmarked: spotlightTopic != null &&
-                state.bookmarks.contains(spotlightTopic.id),
-            onBookmarkToggle: spotlightTopic == null
-                ? null
-                : () => state.toggleBookmark(spotlightTopic.id),
-            onTap: spotlightTopic == null
-                ? null
-                : () => state.markTopicStudied(spotlightTopic.id),
-          ),
-        ],
-        const SizedBox(height: 14),
-        TextField(
-          key: const Key('explore_search_field'),
-          controller: _searchController,
-          onChanged: state.setTopicSearchQuery,
-          decoration: InputDecoration(
-            labelText: 'Search heritage topics, regions, or tags',
-            prefixIcon: const Icon(Icons.search),
-            suffixIcon: _searchController.text.isEmpty
-                ? null
-                : IconButton(
-                    icon: const Icon(Icons.clear),
-                    onPressed: () {
-                      _searchController.clear();
-                      state.setTopicSearchQuery('');
-                    },
-                  ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: FilterChip(
-                  label: const Text('All'),
-                  selected: state.selectedCategoryId == 'all',
-                  onSelected: (_) => state.setCategoryFilter('all'),
-                ),
-              ),
-              ...state.categories.map(
-                (category) => Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    label: Text(category.title),
-                    selected: state.selectedCategoryId == category.id,
-                    onSelected: (_) => state.setCategoryFilter(category.id),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          'Curated Topics (${topics.length})',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 8),
-        if (topics.isEmpty)
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(20),
-              child: Text('No heritage topics match your current filter.'),
-            ),
-          )
-        else
-          ...topics.map((topic) => _TopicTile(topic: topic, appState: state)),
-      ],
     );
   }
 }
