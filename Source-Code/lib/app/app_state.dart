@@ -50,6 +50,7 @@ class RankTier {
 enum LeaderboardSortMode {
   highestXp,
   highestAccuracy,
+  mostQuizzes,
   fastestTime,
   mostRecent,
 }
@@ -914,6 +915,65 @@ class AppState extends ChangeNotifier {
     ),
   ]);
 
+  static final Map<String, int> benchmarkScholarQuizCounts = <String, int>{
+    'benchmark_meera': 14,
+    'benchmark_julian': 11,
+    'benchmark_kenji': 9,
+    'benchmark_amina': 7,
+    'benchmark_elena': 5,
+  };
+
+  /// Returns quiz count for a learner on the offline leaderboard.
+  int quizzesCountForLearner(String learnerId) {
+    final benchmarkCount = benchmarkScholarQuizCounts[learnerId];
+    if (benchmarkCount != null) return benchmarkCount;
+    if (learnerId == _activeUserId) return _quizAttempts.length;
+    return _scoreboard.where((e) => e.learnerId == learnerId).length;
+  }
+
+  /// Returns the highest accuracy percentage achieved prior to [excludeAttemptId].
+  int? previousBestAccuracyPercent({
+    String categoryId = 'all',
+    String? excludeAttemptId,
+  }) {
+    final attempts = _sortedAttemptsForCategory(categoryId)
+        .where((a) => a.id != excludeAttemptId)
+        .toList(growable: false);
+    if (attempts.isEmpty) return null;
+    int best = 0;
+    for (final attempt in attempts) {
+      if (attempt.accuracyPercent > best) {
+        best = attempt.accuracyPercent;
+      }
+    }
+    return best;
+  }
+
+  /// Returns up to [limit] recent quiz attempts sorted newest-first.
+  List<QuizAttempt> recentAttempts({int limit = 10}) {
+    final sorted = _sortedAttemptsForCategory('all');
+    return sorted.take(limit).toList(growable: false);
+  }
+
+  /// Resets learning and quiz progress for the active learner while keeping
+  /// their profile and app preferences intact.
+  Future<void> resetActiveProgress() async {
+    final userId = _activeUserId;
+    if (userId == null) return;
+    await storage.clearUserProgress(userId);
+    if (_activeProfile != null) {
+      final resetProfile = _activeProfile!.copyWith(
+        totalXp: 0,
+        streakCount: 0,
+      );
+      await storage.upsertProfile(resetProfile);
+      _profiles = storage.loadProfiles();
+      _activeProfile = storage.loadActiveProfile();
+    }
+    _hydrateActiveUserData();
+    notifyListeners();
+  }
+
   /// Returns a sorted offline leaderboard combining learner runs and benchmark scholars.
   List<ScoreboardEntry> getBenchmarkScholarLeaderboard({
     LeaderboardSortMode sortBy = LeaderboardSortMode.highestXp,
@@ -963,7 +1023,7 @@ class AppState extends ChangeNotifier {
     return idx == -1 ? null : idx + 1;
   }
 
-  static int _compareScoreboardEntries(
+  int _compareScoreboardEntries(
     ScoreboardEntry a,
     ScoreboardEntry b,
     LeaderboardSortMode sortBy,
@@ -981,6 +1041,12 @@ class AppState extends ChangeNotifier {
         if (byAcc != 0) return byAcc;
         final byScore = b.score.compareTo(a.score);
         if (byScore != 0) return byScore;
+        return b.xpEarned.compareTo(a.xpEarned);
+
+      case LeaderboardSortMode.mostQuizzes:
+        final byQuizzes = quizzesCountForLearner(b.learnerId)
+            .compareTo(quizzesCountForLearner(a.learnerId));
+        if (byQuizzes != 0) return byQuizzes;
         return b.xpEarned.compareTo(a.xpEarned);
 
       case LeaderboardSortMode.fastestTime:

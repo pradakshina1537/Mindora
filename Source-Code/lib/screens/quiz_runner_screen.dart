@@ -8,7 +8,7 @@ import '../models/quiz_attempt.dart';
 import '../models/quiz_question.dart';
 import '../widgets/feedback_banner.dart';
 import '../widgets/heritage_logo.dart';
-import 'result_screen.dart';
+import 'quiz_results_screen.dart';
 
 /// Interactive quiz gameplay runner with question progress, live streak badge,
 /// optional per-question countdown timer, fact clues toggle, and immediate
@@ -159,8 +159,13 @@ class _QuizRunnerScreenState extends State<QuizRunnerScreen> {
     }
 
     setState(() => _isSubmitting = true);
+    final attemptId = 'att_${_startedAt.microsecondsSinceEpoch}';
+    final previousBest = widget.appState.previousBestAccuracyPercent(
+      categoryId: widget.categoryId,
+      excludeAttemptId: attemptId,
+    );
     final outcome = await widget.appState.recordQuizAnswers(
-      attemptId: 'att_${_startedAt.microsecondsSinceEpoch}',
+      attemptId: attemptId,
       mode: widget.mode,
       categoryId: widget.categoryId,
       difficultyFilter: widget.difficultyFilter,
@@ -173,11 +178,14 @@ class _QuizRunnerScreenState extends State<QuizRunnerScreen> {
     if (!mounted) return;
     await Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
-        builder: (_) => ResultScreen(
+        builder: (_) => QuizResultsScreen(
           score: outcome.evaluation.correctCount,
           total: outcome.evaluation.totalQuestions,
+          appState: widget.appState,
+          questions: widget.questions,
           evaluation: outcome.evaluation,
           newlyUnlockedBadges: outcome.newlyUnlocked,
+          previousBestAccuracyPercent: previousBest,
         ),
       ),
     );

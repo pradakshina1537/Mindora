@@ -55,7 +55,7 @@ void main() {
       await tester.tap(find.text('Progress'));
       await tester.pumpAndSettle();
       expect(find.text('Mastery & Progress'), findsOneWidget);
-      expect(find.text('Category Mastery'), findsOneWidget);
+      expect(find.byKey(const Key('progress_summary_metrics')), findsOneWidget);
 
       await tester.tap(find.text('Saved'));
       await tester.pumpAndSettle();

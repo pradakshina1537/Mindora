@@ -174,7 +174,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ResultScreen), findsOneWidget);
-      expect(find.text('1 / 2 (50%)'), findsOneWidget);
+      expect(find.text('1 / 2'), findsOneWidget);
+      expect(find.text('50% Accuracy'), findsOneWidget);
       expect(state.quizAttempts.length, 1);
       expect(state.mistakeBankIds, contains(questions[1].id));
     });

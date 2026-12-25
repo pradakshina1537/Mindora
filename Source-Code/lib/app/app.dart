@@ -26,6 +26,9 @@ class MindoraApp extends StatefulWidget {
   State<MindoraApp> createState() => _MindoraAppState();
 }
 
+/// Convenience alias matching prompt naming.
+typedef HeritageQuizApp = MindoraApp;
+
 class _MindoraAppState extends State<MindoraApp> {
   AppState get _state => widget.appState;
 
